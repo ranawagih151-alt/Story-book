@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3eee5">
+<title>Good Communication vs. Bad Communication — Storybook</title>
+<style>
+:root{color-scheme:light;--ink:#30291f;--paper:#f5f0e7;--accent:#476b5b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(circle at top,#fffdf8,#e8dfd1);color:var(--ink);font-family:Georgia,"Times New Roman",serif}
+body{display:flex;flex-direction:column;align-items:center;padding:clamp(10px,3vw,28px);gap:14px}
+header{text-align:center;max-width:900px}
+h1{font-size:clamp(17px,2.3vw,26px);font-weight:600;margin:0 0 5px}
+.sub{font:12px/1.4 system-ui,sans-serif;color:#756b5e}
+.book-shell{width:min( min(94vw,1200px), calc((100svh - 150px)*1.7778));max-width:1200px;perspective:1800px;filter:drop-shadow(0 18px 24px #392b1b2a)}
+.book{width:100%;aspect-ratio:16/9;position:relative;transform-style:preserve-3d;background:#f8f5ef;border-radius:12px;overflow:hidden;border:1px solid #c9c1b5;transition:transform .48s cubic-bezier(.2,.7,.2,1);backface-visibility:hidden}
+.book.turn-next{transform:rotateY(-8deg) scale(.985)}
+.book.turn-prev{transform:rotateY(8deg) scale(.985)}
+.book img{width:100%;height:100%;display:block;object-fit:contain;background:#f8f5ef}
+.controls{display:flex;align-items:center;justify-content:center;gap:14px;width:min(94vw,800px);font:14px system-ui,sans-serif}
+button{border:1px solid #b6aa98;background:#fffaf1;color:#40382e;border-radius:999px;padding:10px 18px;font:600 14px system-ui,sans-serif;cursor:pointer;min-width:108px;box-shadow:0 2px 5px #0000000b}
+button:disabled{opacity:.35;cursor:not-allowed}
+#counter{min-width:95px;text-align:center;color:#685d50;font-variant-numeric:tabular-nums}
+.hint{font:12px system-ui,sans-serif;color:#81776b;text-align:center}
+@media(max-width:700px){
+ body{padding:10px 8px 18px;gap:12px;justify-content:center;min-height:100svh}
+ header{padding:4px 8px}
+ .book-shell{width:min(94vw, calc((100svh - 185px)*.8889));filter:drop-shadow(0 12px 16px #392b1b25)}
+ .book{aspect-ratio:8/9;border-radius:9px}
+ .book img{width:200%;max-width:none;height:100%;object-fit:fill;transform:translateX(0)}
+ .book img.right-half{transform:translateX(-50%)}
+ .book img.cover-mobile{width:100%;object-fit:cover}
+ .controls{gap:8px}
+ button{min-width:0;padding:10px 15px}
+ #counter{min-width:75px;font-size:12px}
+ .hint{max-width:310px;line-height:1.5}
+}
+@media(prefers-reduced-motion:reduce){.book{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Good Communication vs. Bad Communication</h1>
+  <div class="sub">A Classroom Storybook</div>
+</header>
+<main class="book-shell" aria-label="Interactive storybook">
+  <div class="book" id="book">
+    <img id="pageImage" src="assets/cover.png" alt="Storybook cover">
+  </div>
+</main>
+<nav class="controls" aria-label="Book navigation">
+  <button id="prev" type="button" aria-label="Previous page">← Previous</button>
+  <span id="counter" aria-live="polite">Cover</span>
+  <button id="next" type="button" aria-label="Next page">Next →</button>
+</nav>
+<div class="hint" id="hint">Use the arrows, keyboard, or swipe to turn pages.</div>
+<script>
+(() => {
+ const spreads = Array.from({length:10},(_,i)=>`page-${String(i+1).padStart(2,'0')}`);
+ const book=document.getElementById('book'), img=document.getElementById('pageImage');
+ const prev=document.getElementById('prev'), next=document.getElementById('next');
+ const counter=document.getElementById('counter'), hint=document.getElementById('hint');
+ const mobile=()=>window.matchMedia('(max-width:700px)').matches;
+ let pos=0, busy=false, wasMobile=mobile();
+ const max=()=>mobile()?20:10;
+ function sourceFor(p){
+   if(p===0) return mobile()?'assets/cover-mobile.png':'assets/cover.png';
+   if(!mobile()) return `assets/${spreads[p-1]}.png`;
+   const spread=Math.ceil(p/2), side=p%2===1?'left':'right';
+   return `assets/${spreads[spread-1]}-${side}.png`;
+ }
+ function label(){
+   if(pos===0) return 'Cover';
+   if(mobile()){
+     const spread=Math.ceil(pos/2),side=pos%2===1?'Illustration':'Story';
+     return `Page ${spread} · ${side} (${pos}/20)`;
+   }
+   return `Spread ${pos} of 10`;
+ }
+ function render(){
+   img.className='';
+   img.src=sourceFor(pos);
+   img.alt=pos===0?'Storybook cover':mobile()?`Page ${Math.ceil(pos/2)} of the storybook`:`Storybook spread ${pos}`;
+   if(mobile()&&pos===0) img.classList.add('cover-mobile');
+   else if(mobile()&&pos%2===0) img.classList.add('right-half');
+   counter.textContent=label();
+   prev.disabled=pos===0; next.disabled=pos===max();
+   hint.textContent=mobile()?'Swipe or use the arrows to turn each page.':'Use the arrows, keyboard, or swipe to turn pages.';
+ }
+ function go(delta){
+   if(busy) return;
+   const target=Math.max(0,Math.min(max(),pos+delta));
+   if(target===pos) return;
+   busy=true;
+   book.classList.remove('turn-next','turn-prev');
+   void book.offsetWidth;
+   book.classList.add(delta>0?'turn-next':'turn-prev');
+   setTimeout(()=>{
+     pos=target;render();
+     book.classList.remove('turn-next','turn-prev');
+     busy=false;
+   },220);
+ }
+ prev.addEventListener('click',()=>go(-1));
+ next.addEventListener('click',()=>go(1));
+ document.addEventListener('keydown',e=>{
+   if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(1)}
+   if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(-1)}
+   if(e.key==='Home'){pos=0;render()}
+   if(e.key==='End'){pos=max();render()}
+ });
+ let startX=null,startY=null;
+ book.addEventListener('touchstart',e=>{startX=e.changedTouches[0].clientX;startY=e.changedTouches[0].clientY},{passive:true});
+ book.addEventListener('touchend',e=>{
+   if(startX===null)return;
+   const dx=e.changedTouches[0].clientX-startX,dy=e.changedTouches[0].clientY-startY;
+   if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy))go(dx<0?1:-1);
+   startX=startY=null;
+ },{passive:true});
+ window.addEventListener('resize',()=>{
+   const now=mobile();
+   if(now!==wasMobile){
+     pos=now?(pos===0?0:(pos-1)*2+1):Math.ceil(pos/2);
+     wasMobile=now;render();
+   }
+ });
+ render();
+})();
+</script>
+</body>
+</html>
